@@ -124,11 +124,11 @@ impl ChessApp {
             .num_columns(2)
             .spacing([8.0, 6.0])
             .show(ui, |ui| {
-                ui.label("Rows (n)");
+                ui.label("Rows");
                 draw_dimension_stepper(ui, &mut rows);
                 ui.end_row();
 
-                ui.label("Cols (m)");
+                ui.label("Cols");
                 draw_dimension_stepper(ui, &mut cols);
                 ui.end_row();
             });
