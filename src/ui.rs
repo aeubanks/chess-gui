@@ -203,7 +203,7 @@ impl ChessApp {
         }
     }
 
-    fn draw_board_canvas(&mut self, ui: &mut egui::Ui) -> BoardLayout {
+    fn draw_board_canvas(&mut self, ui: &mut egui::Ui) {
         let available = ui.available_rect_before_wrap().shrink(8.0);
         let board_size = self.session.board().size();
         let layout = BoardLayout::fit(available, board_size);
@@ -225,6 +225,8 @@ impl ChessApp {
         {
             self.session.start_board_drag(sq);
         }
+
+        self.update_active_drag(ui, layout);
 
         let hidden_source = self.session.drag().and_then(|drag| match drag.source() {
             DragSource::Board(sq) => Some(sq),
@@ -267,8 +269,6 @@ impl ChessApp {
             Stroke::new(2.0, BOARD_BORDER),
             egui::StrokeKind::Outside,
         );
-
-        layout
     }
 
     fn update_active_drag(&mut self, ui: &egui::Ui, layout: BoardLayout) {
@@ -277,15 +277,17 @@ impl ChessApp {
         }
 
         let ctx = ui.ctx();
-        let (escaped, unfocused, released, primary_down, pointer_pos) = ctx.input(|i| {
-            (
-                i.key_pressed(egui::Key::Escape),
-                i.viewport().focused == Some(false),
-                i.pointer.primary_released(),
-                i.pointer.primary_down(),
-                i.pointer.latest_pos(),
-            )
-        });
+        let (escaped, unfocused, released, primary_down, secondary_pressed, pointer_pos) = ctx
+            .input(|i| {
+                (
+                    i.key_pressed(egui::Key::Escape),
+                    i.viewport().focused == Some(false),
+                    i.pointer.primary_released(),
+                    i.pointer.primary_down(),
+                    i.pointer.secondary_pressed(),
+                    i.pointer.latest_pos(),
+                )
+            });
 
         if escaped || unfocused {
             self.session.cancel_drag();
@@ -301,6 +303,10 @@ impl ChessApp {
         if !primary_down {
             self.session.cancel_drag();
             return;
+        }
+
+        if secondary_pressed && let Some(sq) = pointer_pos.and_then(|pos| layout.hit_test(pos)) {
+            self.session.stamp_drag(sq);
         }
 
         if let (Some(drag), Some(pos)) = (self.session.drag(), pointer_pos) {
@@ -322,11 +328,9 @@ impl eframe::App for ChessApp {
                 self.draw_controls_panel(ui);
             });
 
-        let layout = egui::CentralPanel::default()
-            .show(ui, |ui| self.draw_board_canvas(ui))
-            .inner;
-
-        self.update_active_drag(ui, layout);
+        egui::CentralPanel::default().show(ui, |ui| {
+            self.draw_board_canvas(ui);
+        });
     }
 }
 

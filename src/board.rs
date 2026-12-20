@@ -295,6 +295,25 @@ impl BoardSession {
         });
     }
 
+    pub fn stamp_drag(&mut self, target: Square) -> bool {
+        let Some(drag) = self.drag.as_mut() else {
+            return false;
+        };
+        if !self.board.size().contains(target) {
+            return false;
+        }
+        self.board.set(target, Some(drag.piece));
+        match drag.source {
+            DragSource::Board(origin) => {
+                if origin == target {
+                    drag.source = DragSource::Palette;
+                }
+            }
+            DragSource::Palette => {}
+        }
+        true
+    }
+
     pub fn drop_drag(&mut self, target: Option<Square>) -> bool {
         let Some(drag) = self.drag.take() else {
             return false;
@@ -559,5 +578,136 @@ mod tests {
             session.board().get(origin),
             Some(piece(Color::Black, PieceKind::Rook))
         );
+    }
+
+    #[test]
+    fn session_stamp_drag_no_ops_when_inactive_or_out_of_bounds() {
+        let mut session = BoardSession::new(Board::empty(size(3, 3)));
+        let sq = Square::new(1, 1);
+        let oob = Square::new(3, 0);
+        let queen = piece(Color::White, PieceKind::Queen);
+
+        assert!(!session.stamp_drag(sq));
+        assert_eq!(session.board().get(sq), None);
+
+        session.start_palette_drag(queen);
+        assert!(!session.stamp_drag(oob));
+        assert_eq!(
+            session.drag().expect("drag should remain active").source(),
+            DragSource::Palette
+        );
+        assert_eq!(session.board().get(sq), None);
+    }
+
+    #[test]
+    fn session_stamp_drag_from_palette_persists_across_drop_and_cancel() {
+        let mut board = Board::empty(size(4, 4));
+        let pawn = piece(Color::Black, PieceKind::Pawn);
+        let knight = piece(Color::White, PieceKind::Knight);
+        let sq_a = Square::new(0, 0);
+        let sq_b = Square::new(1, 1);
+        let sq_c = Square::new(2, 2);
+        board.set(sq_a, Some(pawn));
+        let mut session = BoardSession::new(board);
+
+        // Stamp overwrites existing piece and keeps drag active; drop places another copy.
+        session.start_palette_drag(knight);
+        assert!(session.stamp_drag(sq_a));
+        assert_eq!(session.board().get(sq_a), Some(knight));
+        assert_eq!(
+            session.drag().expect("drag should stay active").source(),
+            DragSource::Palette
+        );
+        assert!(session.drop_drag(Some(sq_b)));
+        assert_eq!(session.drag(), None);
+        assert_eq!(session.board().get(sq_a), Some(knight));
+        assert_eq!(session.board().get(sq_b), Some(knight));
+
+        // Stamped copy persists across off-board drop.
+        session.start_palette_drag(pawn);
+        assert!(session.stamp_drag(sq_c));
+        assert!(session.drop_drag(None));
+        assert_eq!(session.board().get(sq_c), Some(pawn));
+
+        // Stamped copy persists across cancel.
+        session.start_palette_drag(knight);
+        assert!(session.stamp_drag(sq_c));
+        session.cancel_drag();
+        assert_eq!(session.drag(), None);
+        assert_eq!(session.board().get(sq_c), Some(knight));
+    }
+
+    #[test]
+    fn session_stamp_drag_from_board_preserves_origin_semantics_for_non_origin_targets() {
+        let mut board = Board::empty(size(4, 4));
+        let rook = piece(Color::White, PieceKind::Rook);
+        let origin = Square::new(0, 0);
+        let stamp_sq = Square::new(0, 2);
+        let drop_sq = Square::new(2, 2);
+        board.set(origin, Some(rook));
+        let mut session = BoardSession::new(board);
+
+        // Stamp non-origin, then drop on another square: origin clears, stamped and dropped stay.
+        assert!(session.start_board_drag(origin));
+        assert!(session.stamp_drag(stamp_sq));
+        assert_eq!(
+            session.drag().expect("drag should stay active").source(),
+            DragSource::Board(origin)
+        );
+        assert!(session.drop_drag(Some(drop_sq)));
+        assert_eq!(session.board().get(origin), None);
+        assert_eq!(session.board().get(stamp_sq), Some(rook));
+        assert_eq!(session.board().get(drop_sq), Some(rook));
+
+        // Stamp non-origin, then drop off-board: origin removed, stamped copy stays.
+        assert!(session.start_board_drag(drop_sq));
+        assert!(session.stamp_drag(origin));
+        assert!(session.drop_drag(None));
+        assert_eq!(session.board().get(drop_sq), None);
+        assert_eq!(session.board().get(origin), Some(rook));
+
+        // Stamp non-origin, then cancel: origin stays and stamped copy stays.
+        assert!(session.start_board_drag(origin));
+        assert!(session.stamp_drag(drop_sq));
+        session.cancel_drag();
+        assert_eq!(session.board().get(origin), Some(rook));
+        assert_eq!(session.board().get(drop_sq), Some(rook));
+    }
+
+    #[test]
+    fn session_stamp_drag_onto_origin_detaches_to_palette() {
+        let mut board = Board::empty(size(4, 4));
+        let bishop = piece(Color::Black, PieceKind::Bishop);
+        let origin = Square::new(1, 1);
+        let dest = Square::new(3, 3);
+        board.set(origin, Some(bishop));
+        let mut session = BoardSession::new(board);
+
+        // Stamp onto origin -> source becomes Palette; dropping elsewhere keeps origin.
+        assert!(session.start_board_drag(origin));
+        assert!(session.stamp_drag(origin));
+        assert_eq!(
+            session.drag().expect("drag should stay active").source(),
+            DragSource::Palette
+        );
+        assert!(session.drop_drag(Some(dest)));
+        assert_eq!(session.board().get(origin), Some(bishop));
+        assert_eq!(session.board().get(dest), Some(bishop));
+
+        // Stamp onto origin -> dropping off-board keeps origin.
+        assert!(session.start_board_drag(origin));
+        assert!(session.stamp_drag(origin));
+        assert_eq!(
+            session.drag().expect("drag should stay active").source(),
+            DragSource::Palette
+        );
+        assert!(session.drop_drag(None));
+        assert_eq!(session.board().get(origin), Some(bishop));
+
+        // Stamp onto origin -> canceling keeps origin.
+        assert!(session.start_board_drag(origin));
+        assert!(session.stamp_drag(origin));
+        session.cancel_drag();
+        assert_eq!(session.board().get(origin), Some(bishop));
     }
 }
