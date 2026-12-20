@@ -1,4 +1,4 @@
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use chess_gui::{Color, Piece, PieceKind};
 use eframe::egui::epaint::{Mesh, PathShape, TextureId, Vertex, WHITE_UV};
@@ -360,6 +360,8 @@ fn piece_shapes(square_rect: Rect, piece: Piece) -> Vec<Shape> {
         PieceKind::Bishop => draw_bishop(&mut canvas),
         PieceKind::Queen => draw_queen(&mut canvas),
         PieceKind::King => draw_king(&mut canvas),
+        PieceKind::BishopKnight => draw_bishop_knight(&mut canvas),
+        PieceKind::RookKnight => draw_rook_knight(&mut canvas),
     }
     canvas.shapes
 }
@@ -517,6 +519,77 @@ fn draw_king(c: &mut PieceCanvas) {
     c.detail_quad((0.33, 0.625), (0.50, 0.595), (0.67, 0.625), 8);
     c.detail_quad((0.33, 0.688), (0.50, 0.662), (0.67, 0.688), 8);
     c.detail_line(0.25, 0.848, 0.75, 0.848);
+}
+
+fn draw_bishop_knight(c: &mut PieceCanvas) {
+    let mut b = ContourBuilder::new();
+    // Bishop miter finial orb (right half) -> miter -> hatband -> knight mane/neck -> base -> chest -> jaw -> snout -> brow -> hatband -> miter (left half) -> finial orb.
+    b.arc(0.49, 0.116, 0.036, -FRAC_PI_2, 0.92, 6);
+    b.cubic_to((0.59, 0.18), (0.64, 0.27), (0.595, 0.35), 9);
+    b.quad_to((0.625, 0.362), (0.61, 0.382), 4);
+    b.cubic_to((0.75, 0.43), (0.81, 0.61), (0.78, 0.785), 12);
+    b.quad_to((0.81, 0.82), (0.80, 0.865), 4);
+    b.line_to(0.80, 0.90);
+    b.line_to(0.22, 0.90);
+    b.line_to(0.22, 0.865);
+    b.quad_to((0.22, 0.82), (0.27, 0.785), 4);
+    b.cubic_to((0.28, 0.68), (0.36, 0.60), (0.45, 0.54), 10);
+    b.quad_to((0.36, 0.565), (0.26, 0.60), 6);
+    b.quad_to((0.19, 0.605), (0.175, 0.55), 5);
+    b.quad_to((0.165, 0.50), (0.215, 0.46), 5);
+    b.cubic_to((0.275, 0.41), (0.325, 0.385), (0.365, 0.382), 8);
+    b.quad_to((0.35, 0.362), (0.385, 0.35), 4);
+    b.cubic_to((0.34, 0.27), (0.39, 0.18), (0.468, 0.145), 9);
+    b.arc(0.49, 0.116, 0.036, PI - 0.92, 3.0 * FRAC_PI_2, 6);
+
+    let contour = b.close();
+    c.silhouette(&contour);
+
+    c.detail_line(0.49, 0.20, 0.49, 0.305);
+    c.detail_line(0.44, 0.25, 0.54, 0.25);
+    c.detail_line(0.39, 0.368, 0.59, 0.368);
+    c.detail_circle(0.375, 0.445, 0.023);
+    c.detail_circle(0.23, 0.525, 0.015);
+    c.detail_cubic((0.57, 0.42), (0.69, 0.52), (0.71, 0.65), (0.68, 0.76), 10);
+    c.detail_line(0.26, 0.852, 0.76, 0.852);
+}
+
+fn draw_rook_knight(c: &mut PieceCanvas) {
+    let mut b = ContourBuilder::new();
+    // Three rook battlements -> parapet bevel -> knight mane/neck -> base -> chest -> jaw -> snout -> brow -> parapet bevel.
+    b.move_to(0.29, 0.12);
+    b.line_to(0.38, 0.12);
+    b.line_to(0.38, 0.21);
+    b.line_to(0.44, 0.21);
+    b.line_to(0.44, 0.12);
+    b.line_to(0.54, 0.12);
+    b.line_to(0.54, 0.21);
+    b.line_to(0.60, 0.21);
+    b.line_to(0.60, 0.12);
+    b.line_to(0.69, 0.12);
+    b.line_to(0.69, 0.285);
+    b.line_to(0.62, 0.335);
+    b.cubic_to((0.75, 0.39), (0.81, 0.59), (0.78, 0.785), 12);
+    b.quad_to((0.81, 0.82), (0.80, 0.865), 4);
+    b.line_to(0.80, 0.90);
+    b.line_to(0.22, 0.90);
+    b.line_to(0.22, 0.865);
+    b.quad_to((0.22, 0.82), (0.27, 0.785), 4);
+    b.cubic_to((0.28, 0.67), (0.36, 0.59), (0.45, 0.52), 10);
+    b.quad_to((0.36, 0.55), (0.26, 0.585), 6);
+    b.quad_to((0.19, 0.59), (0.175, 0.535), 5);
+    b.quad_to((0.165, 0.485), (0.215, 0.44), 5);
+    b.cubic_to((0.275, 0.385), (0.325, 0.35), (0.36, 0.335), 8);
+    b.line_to(0.29, 0.285);
+
+    let contour = b.close();
+    c.silhouette(&contour);
+
+    c.detail_line(0.32, 0.285, 0.66, 0.285);
+    c.detail_circle(0.375, 0.42, 0.024);
+    c.detail_circle(0.23, 0.51, 0.016);
+    c.detail_cubic((0.57, 0.38), (0.69, 0.49), (0.71, 0.64), (0.68, 0.76), 10);
+    c.detail_line(0.26, 0.85, 0.76, 0.85);
 }
 
 pub fn piece_drag_rect(center: Pos2, tile_size: f32) -> Rect {
