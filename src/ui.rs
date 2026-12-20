@@ -81,6 +81,24 @@ impl BoardLayout {
     }
 }
 
+fn draw_dimension_stepper(ui: &mut egui::Ui, value: &mut u8) {
+    ui.horizontal(|ui| {
+        if ui
+            .add_enabled(*value > BoardSize::MIN_DIM, egui::Button::new("-"))
+            .clicked()
+        {
+            *value = value.saturating_sub(1).max(BoardSize::MIN_DIM);
+        }
+        ui.add(egui::DragValue::new(value).range(BoardSize::MIN_DIM..=BoardSize::MAX_DIM));
+        if ui
+            .add_enabled(*value < BoardSize::MAX_DIM, egui::Button::new("+"))
+            .clicked()
+        {
+            *value = value.saturating_add(1).min(BoardSize::MAX_DIM);
+        }
+    });
+}
+
 pub struct ChessApp {
     session: BoardSession,
 }
@@ -107,17 +125,11 @@ impl ChessApp {
             .spacing([8.0, 6.0])
             .show(ui, |ui| {
                 ui.label("Rows (n)");
-                ui.add(egui::Slider::new(
-                    &mut rows,
-                    BoardSize::MIN_DIM..=BoardSize::MAX_DIM,
-                ));
+                draw_dimension_stepper(ui, &mut rows);
                 ui.end_row();
 
                 ui.label("Cols (m)");
-                ui.add(egui::Slider::new(
-                    &mut cols,
-                    BoardSize::MIN_DIM..=BoardSize::MAX_DIM,
-                ));
+                draw_dimension_stepper(ui, &mut cols);
                 ui.end_row();
             });
 
