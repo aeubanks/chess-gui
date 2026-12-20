@@ -6,26 +6,26 @@ pub enum Color {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PieceKind {
-    King,
-    Queen,
-    Rook,
-    Bishop,
-    Knight,
     Pawn,
+    Knight,
+    Bishop,
+    Rook,
     BishopKnight,
     RookKnight,
+    Queen,
+    King,
 }
 
 impl PieceKind {
     pub const ALL: [Self; 8] = [
-        Self::King,
-        Self::Queen,
-        Self::Rook,
-        Self::Bishop,
-        Self::Knight,
         Self::Pawn,
+        Self::Knight,
+        Self::Bishop,
+        Self::Rook,
         Self::BishopKnight,
         Self::RookKnight,
+        Self::Queen,
+        Self::King,
     ];
 }
 
@@ -374,7 +374,19 @@ mod tests {
         assert!(!max.contains(Square::new(16, 0)));
 
         assert_eq!(BoardSize::DEFAULT, size(8, 8));
-        assert_eq!(PieceKind::ALL.len(), 8);
+        assert_eq!(
+            PieceKind::ALL,
+            [
+                PieceKind::Pawn,
+                PieceKind::Knight,
+                PieceKind::Bishop,
+                PieceKind::Rook,
+                PieceKind::BishopKnight,
+                PieceKind::RookKnight,
+                PieceKind::Queen,
+                PieceKind::King,
+            ]
+        );
     }
 
     #[test]
