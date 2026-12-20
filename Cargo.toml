@@ -14,3 +14,6 @@ panic = "deny"
 todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
+
+[dependencies]
+eframe = "0.38.0"

@@ -4,10 +4,14 @@
 
 - `src/lib.rs`: Crate root re-exporting the pure board and drag-session API.
 - `src/board.rs`: Core domain types (`Color`, `PieceKind`, `Piece`, `Square`, `BoardSize`, `Board`) and interactive drag-session state (`DragSource`, `DragState`, `BoardSession`).
+- `src/main.rs`: Native `eframe` binary entrypoint launching `ChessApp`.
+- `src/ui.rs`: `eframe::App` shell (`ChessApp`), `BoardLayout` coordinate/hit-test mapping, controls panel, piece palette, and drag-and-drop pointer wiring.
+- `src/pieces.rs`: Vector piece silhouette renderer built on `egui::Painter` primitives.
 
 ## Dependency Boundaries
 
 - `src/board.rs` has zero external dependencies and no UI or rendering knowledge.
+- The GUI shell (`src/main.rs`, `src/ui.rs`, `src/pieces.rs`) depends one-way on `chess_gui::board`; `board` never imports `eframe` or `egui`.
 - All board mutations during interactive use flow through `BoardSession`; `Board` is exposed read-only from `BoardSession`.
 
 ## Invariants
